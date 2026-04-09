@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GitHub 仓库健康度仪表盘</title>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      body {
+        font-family:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        min-height: 100vh;
+        padding: 20px;
+      }
+      .container {
+        max-width: 1200px;
+        margin: 0 auto;
+      }
+      .header {
+        text-align: center;
+        color: white;
+        margin-bottom: 30px;
+      }
+      .header h1 {
+        font-size: 2.5rem;
+        margin-bottom: 10px;
+      }
+      .search-box {
+        display: flex;
+        gap: 10px;
+        justify-content: center;
+        margin-bottom: 30px;
+      }
+      .search-box input {
+        padding: 12px 20px;
+        width: 400px;
+        border: none;
+        border-radius: 25px;
+        font-size: 16px;
+        outline: none;
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+      }
+      .search-box button {
+        padding: 12px 30px;
+        border: none;
+        border-radius: 25px;
+        background: #ff6b6b;
+        color: white;
+        font-size: 16px;
+        cursor: pointer;
+        transition:
+          transform 0.2s,
+          box-shadow 0.2s;
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+      }
+      .search-box button:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+      }
+      .charts-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 20px;
+      }
+      .chart-card {
+        background: white;
+        border-radius: 15px;
+        padding: 20px;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+      }
+      .chart-card h3 {
+        color: #333;
+        margin-bottom: 15px;
+        text-align: center;
+        font-size: 1.1rem;
+      }
+      .chart {
+        height: 300px;
+        width: 100%;
+      }
+      .chart-full {
+        grid-column: 1 / -1;
+      }
+      .loading {
+        display: none;
+        text-align: center;
+        color: white;
+        font-size: 18px;
+      }
+      .error {
+        display: none;
+        text-align: center;
+        color: #ff6b6b;
+        background: white;
+        padding: 15px;
+        border-radius: 10px;
+        margin-bottom: 20px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="header">
+        <h1>🔍 GitHub 仓库健康度仪表盘</h1>
+        <p>输入 owner/repo 格式查看仓库健康数据</p>
+      </div>
+
+      <div class="search-box">
+        <input
+          type="text"
+          id="repoInput"
+          placeholder="例如：facebook/react"
+          value="facebook/react"
+        />
+        <button onclick="fetchData()">查询</button>
+      </div>
+
+      <div class="loading" id="loading">正在加载数据...</div>
+      <div class="error" id="error"></div>
+
+      <div class="charts-grid" id="chartsGrid" style="display: none">
+        <div class="chart-card chart-full">
+          <h3>📈 最近 30 天 Commit 周频率</h3>
+          <div id="commitsChart" class="chart"></div>
+        </div>
+
+        <div class="chart-card">
+          <h3>📊 Issues 开关比例</h3>
+          <div id="issuesChart" class="chart"></div>
+        </div>
+
+        <div class="chart-card">
+          <h3>⏱️ 最近 10 个 PR 平均合并耗时 (小时)</h3>
+          <div id="prsChart" class="chart"></div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      let commitsChart, issuesChart, prsChart;
+
+      function initCharts() {
+        commitsChart = echarts.init(document.getElementById("commitsChart"));
+        issuesChart = echarts.init(document.getElementById("issuesChart"));
+        prsChart = echarts.init(document.getElementById("prsChart"));
+      }
+
+      function resizeCharts() {
+        commitsChart && commitsChart.resize();
+        issuesChart && issuesChart.resize();
+        prsChart && prsChart.resize();
+      }
+
+      async function fetchData() {
+        const repoInput = document.getElementById("repoInput").value.trim();
+        if (!repoInput) {
+          showError("请输入仓库地址");
+          return;
+        }
+
+        const parts = repoInput.split("/");
+        if (parts.length !== 2) {
+          showError("格式错误，请使用 owner/repo 格式");
+          return;
+        }
+
+        const owner = parts[0];
+        const repo = parts[1];
+
+        showLoading();
+        hideError();
+
+        try {
+          const [commitsData, issuesData, prsData] = await Promise.all([
+            fetch(`/api/commits?owner=${owner}&repo=${repo}`).then((r) => {
+              if (!r.ok) throw new Error("API 请求失败");
+              return r.json();
+            }),
+            fetch(`/api/issues?owner=${owner}&repo=${repo}`).then((r) => {
+              if (!r.ok) throw new Error("API 请求失败");
+              return r.json();
+            }),
+            fetch(`/api/prs?owner=${owner}&repo=${repo}`).then((r) => {
+              if (!r.ok) throw new Error("API 请求失败");
+              return r.json();
+            }),
+          ]);
+
+          hideLoading();
+          document.getElementById("chartsGrid").style.display = "grid";
+
+          if (!commitsChart) {
+            initCharts();
+          }
+
+          renderCommitsChart(commitsData);
+          renderIssuesChart(issuesData);
+          renderPrsChart(prsData);
+
+          resizeCharts();
+        } catch (error) {
+          hideLoading();
+          showError(`数据获取失败: ${error.message}`);
+        }
+      }
+
+      function renderCommitsChart(data) {
+        const option = {
+          tooltip: {
+            trigger: "axis",
+          },
+          legend: {
+            data: ["Commits"],
+          },
+          grid: {
+            left: "3%",
+            right: "4%",
+            bottom: "3%",
+            containLabel: true,
+          },
+          xAxis: {
+            type: "category",
+            boundaryGap: false,
+            data: ["第1周", "第2周", "第3周", "第4周"],
+          },
+          yAxis: {
+            type: "value",
+            name: "Commit 数量",
+          },
+          series: [
+            {
+              name: "Commits",
+              type: "line",
+              smooth: true,
+              data: [data.week_1, data.week_2, data.week_3, data.week_4],
+              areaStyle: {
+                color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                  { offset: 0, color: "rgba(102, 126, 234, 0.8)" },
+                  { offset: 1, color: "rgba(102, 126, 234, 0.1)" },
+                ]),
+              },
+              lineStyle: {
+                color: "#667eea",
+                width: 3,
+              },
+              itemStyle: {
+                color: "#667eea",
+              },
+            },
+          ],
+        };
+        commitsChart.setOption(option);
+      }
+
+      function renderIssuesChart(data) {
+        const option = {
+          tooltip: {
+            trigger: "item",
+          },
+          legend: {
+            orient: "vertical",
+            right: 10,
+            top: "center",
+          },
+          series: [
+            {
+              name: "Issues",
+              type: "pie",
+              radius: ["40%", "70%"],
+              center: ["40%", "50%"],
+              avoidLabelOverlap: false,
+              itemStyle: {
+                borderRadius: 10,
+                borderColor: "#fff",
+                borderWidth: 2,
+              },
+              label: {
+                show: true,
+                formatter: "{b}: {c} ({d}%)",
+              },
+              emphasis: {
+                label: {
+                  show: true,
+                  fontSize: "14",
+                  fontWeight: "bold",
+                },
+              },
+              data: [
+                {
+                  value: data.open,
+                  name: "Open Issues",
+                  itemStyle: { color: "#ff6b6b" },
+                },
+                {
+                  value: data.closed,
+                  name: "Closed Issues",
+                  itemStyle: { color: "#51cf66" },
+                },
+              ],
+            },
+          ],
+        };
+        issuesChart.setOption(option);
+      }
+
+      function renderPrsChart(data) {
+        const option = {
+          tooltip: {
+            trigger: "axis",
+            axisPointer: {
+              type: "shadow",
+            },
+          },
+          grid: {
+            left: "3%",
+            right: "4%",
+            bottom: "3%",
+            containLabel: true,
+          },
+          xAxis: {
+            type: "category",
+            data: data.map((item) => item.pr_number),
+            axisLabel: {
+              rotate: 30,
+            },
+          },
+          yAxis: {
+            type: "value",
+            name: "小时",
+          },
+          series: [
+            {
+              name: "合并耗时",
+              type: "bar",
+              data: data.map((item) => item.merge_hours),
+              itemStyle: {
+                color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                  { offset: 0, color: "#764ba2" },
+                  { offset: 1, color: "#667eea" },
+                ]),
+                borderRadius: [4, 4, 0, 0],
+              },
+              barWidth: "50%",
+            },
+          ],
+        };
+        prsChart.setOption(option);
+      }
+
+      function showLoading() {
+        document.getElementById("loading").style.display = "block";
+        document.getElementById("chartsGrid").style.display = "none";
+      }
+
+      function hideLoading() {
+        document.getElementById("loading").style.display = "none";
+      }
+
+      function showError(message) {
+        const errorEl = document.getElementById("error");
+        errorEl.textContent = message;
+        errorEl.style.display = "block";
+      }
+
+      function hideError() {
+        document.getElementById("error").style.display = "none";
+      }
+
+      window.onload = function () {
+        fetchData();
+      };
+
+      window.onresize = function () {
+        resizeCharts();
+      };
+    </script>
+  </body>
+</html>
