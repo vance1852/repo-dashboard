@@ -1,0 +1,2 @@
+[console_scripts]
+logtool = logtool.cli:main
