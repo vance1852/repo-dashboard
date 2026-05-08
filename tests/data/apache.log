@@ -1,0 +1,4 @@
+10.0.0.1 - admin [02/Feb/2024:14:00:00 +0800] "GET /index.html HTTP/1.1" 200 5000 "-" "Mozilla/5.0"
+10.0.0.2 - - [02/Feb/2024:14:01:00 +0800] "POST /submit.php HTTP/1.1" 403 1024 "-" "Chrome/120"
+10.0.0.1 - - [02/Feb/2024:14:02:00 +0800] "GET /about.html HTTP/1.1" 200 3000 "-" "Mozilla/5.0"
+10.0.0.3 - - [02/Feb/2024:14:03:00 +0800] "GET /contact.html HTTP/1.1" 500 512 "-" "Firefox/121"

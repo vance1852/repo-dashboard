@@ -1,0 +1,5 @@
+{"timestamp": "2024-01-15T08:00:00", "ip": "172.16.0.1", "status": 200, "path": "/api/v1/users", "method": "GET", "response_time": 0.123, "bytes": 1024}
+{"timestamp": "2024-01-15T08:00:01", "ip": "172.16.0.2", "status": 201, "path": "/api/v1/users", "method": "POST", "response_time": 0.234, "bytes": 512}
+{"timestamp": "2024-01-15T08:00:02", "ip": "172.16.0.1", "status": 404, "path": "/api/v1/orders", "method": "GET", "response_time": 0.045, "bytes": 128}
+{"timestamp": "2024-01-15T08:01:00", "ip": "172.16.0.3", "status": 500, "path": "/api/v1/users/1", "method": "PUT", "response_time": 1.567, "bytes": 256}
+{"timestamp": "2024-01-15T08:01:05", "ip": "172.16.0.1", "status": 200, "path": "/api/v1/users", "method": "GET", "response_time": 0.098, "bytes": 1024}
